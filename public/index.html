@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thumbtack Lead Hub Console</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">TL</div>
+      <div>
+        <h1>Thumbtack Lead Hub</h1>
+        <p>Webhook operations console</p>
+      </div>
+    </div>
+    <div class="health" id="healthStatus"><span></span> Checking service</div>
+  </header>
+
+  <main>
+    <section class="stats-grid" aria-label="Lead statistics">
+      <article><span>Total leads</span><strong id="totalLeads">-</strong></article>
+      <article><span>Today</span><strong id="todayLeads">-</strong></article>
+      <article><span>This month</span><strong id="monthLeads">-</strong></article>
+      <article><span>Last email</span><strong class="status-text" id="lastEmail">-</strong></article>
+    </section>
+
+    <section class="workspace">
+      <div class="panel tester">
+        <div class="panel-heading">
+          <div>
+            <h2>Webhook Tester</h2>
+            <p>POST /api/thumbtack/lead</p>
+          </div>
+          <button class="secondary" id="resetPayload" type="button" title="Reset sample payload">Reset</button>
+        </div>
+        <label for="payload">JSON payload</label>
+        <textarea id="payload" spellcheck="false"></textarea>
+        <div class="header-grid">
+          <label for="headerName">Header name</label>
+          <label for="headerValue">Header value</label>
+          <input id="headerName" type="text" autocomplete="off" placeholder="x-thumbtack-webhook-secret">
+          <input id="headerValue" type="password" autocomplete="off" placeholder="Header value">
+        </div>
+        <div class="actions">
+          <button class="primary" id="sendWebhook" type="button">Send webhook</button>
+          <span id="requestTime"></span>
+        </div>
+      </div>
+
+      <div class="panel response-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Response & Diagnostics</h2>
+            <p>HTTP result and processing details</p>
+          </div>
+          <span class="response-code neutral" id="responseCode">Waiting</span>
+        </div>
+        <pre id="responseOutput">Send a test webhook to see the response.</pre>
+        <div class="config-summary" id="configSummary"></div>
+      </div>
+    </section>
+
+    <section class="panel data-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Operational Data</h2>
+          <p>Database records and delivery history</p>
+        </div>
+        <button class="icon-button" id="refreshData" type="button" title="Refresh data" aria-label="Refresh data">↻</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="leads" type="button">Leads</button>
+        <button class="tab" data-tab="emails" type="button">Email logs</button>
+        <button class="tab" data-tab="webhooks" type="button">Webhook logs</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="empty-state hidden" id="emptyState">No records found.</div>
+    </section>
+  </main>
+
+  <div class="toast hidden" id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
