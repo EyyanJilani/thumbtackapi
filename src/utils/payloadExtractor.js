@@ -1,10 +1,15 @@
 const paths = {
-  leadId: ["lead_id", "leadId", "id", "lead.id", "negotiation.id"],
-  customerName: ["customer.name", "customer.full_name", "customer.fullName", "customer_name", "customerName", "full_name", "fullName", "name"],
+  leadId: ["lead_id", "leadId", "id", "lead.id", "negotiation.id", "negotiationID", "data.negotiationID"],
+  customerName: ["customer.name", "customer.displayName", "customer.full_name", "customer.fullName", "customer_name", "customerName", "data.customer.displayName", "full_name", "fullName", "name"],
   customerEmail: ["customer.email", "customer_email", "customerEmail", "email"],
   customerPhone: ["customer.phone", "customer.mobile", "customer_phone", "customerPhone", "mobile", "phone"],
   serviceName: ["service.name", "service.title", "service_name", "serviceName", "category.name", "category", "job_type", "jobType", "service"],
-  leadMessage: ["lead.message", "customer.message", "message", "description", "job_description", "jobDescription", "details"]
+  leadMessage: ["data.text", "text", "lead.message", "customer.message", "message", "description", "job_description", "jobDescription", "details"],
+  messageId: ["data.messageID", "messageID", "message_id"],
+  messageFrom: ["data.from", "from", "sender.type", "senderType"],
+  sentAt: ["data.sentAt", "sentAt", "sent_at"],
+  businessName: ["data.business.displayName", "business.displayName", "business.name"],
+  eventType: ["event.eventType", "eventType", "type"]
 };
 
 function normalize(value) {
@@ -54,13 +59,22 @@ function findFirst(root, candidates) {
 }
 
 function extractLeadFields(payload) {
+  const eventType = findFirst(payload, paths.eventType);
+  const messageFrom = findFirst(payload, paths.messageFrom);
+
   return {
     leadId: findFirst(payload, paths.leadId),
     customerName: findFirst(payload, paths.customerName),
     customerEmail: findFirst(payload, paths.customerEmail),
     customerPhone: findFirst(payload, paths.customerPhone),
-    serviceName: findFirst(payload, paths.serviceName),
-    leadMessage: findFirst(payload, paths.leadMessage)
+    serviceName: findFirst(payload, paths.serviceName) || (eventType === "MessageCreatedV4" ? "Thumbtack Message" : null),
+    leadMessage: findFirst(payload, paths.leadMessage),
+    messageId: findFirst(payload, paths.messageId),
+    messageFrom,
+    messageDirection: messageFrom && messageFrom.toLowerCase() === "customer" ? "Incoming" : messageFrom ? "Outgoing" : null,
+    messageSentAt: findFirst(payload, paths.sentAt),
+    businessName: findFirst(payload, paths.businessName),
+    eventType
   };
 }
 

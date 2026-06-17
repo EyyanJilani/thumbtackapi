@@ -2,7 +2,7 @@ const config = require("../config");
 const emailLogRepository = require("../repositories/emailLogRepository");
 const logger = require("../utils/logger");
 
-const subject = "New Thumbtack Lead Received";
+const leadSubject = "New Thumbtack Lead Received";
 
 function escapeHtml(value) {
   if (value === null || value === undefined || String(value).trim() === "") return "N/A";
@@ -22,7 +22,29 @@ function row(label, value, tinted) {
     </tr>`;
 }
 
-function buildHtml(lead) {
+function messageBlock(label, value) {
+  return `
+    <div style="margin-top:18px">
+      <div style="margin-bottom:8px;color:#475569;font-weight:700;font-size:14px">${label}</div>
+      <div style="padding:16px 18px;background:#f8fafc;border:1px solid #dbe4f0;border-radius:6px;color:#172033;font-size:15px;line-height:23px;white-space:pre-wrap">${value}</div>
+    </div>`;
+}
+
+function isMessageEvent(lead) {
+  return lead.eventType === "MessageCreatedV4" || Boolean(lead.messageId || lead.messageFrom);
+}
+
+function isOutgoingMessage(lead) {
+  return isMessageEvent(lead) && String(lead.messageFrom || "").toLowerCase() === "business";
+}
+
+function getMessageSubject(lead) {
+  const direction = lead.messageDirection || "Message";
+  const customer = lead.customerName ? ` - ${lead.customerName}` : "";
+  return `Thumbtack ${direction} Message${customer}`;
+}
+
+function page(title, subtitle, color, content) {
   return `<!doctype html>
   <html lang="en">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -30,22 +52,11 @@ function buildHtml(lead) {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f6fb;padding:28px 12px">
       <tr><td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #dbe4f0">
-          <tr><td style="background:#0f766e;padding:26px 30px;color:#fff">
-            <h1 style="margin:0;font-size:26px;line-height:32px">New Thumbtack Lead</h1>
-            <p style="margin:8px 0 0;font-size:15px;color:#d9fffb">A new lead was received and saved in Thumbtack Lead Hub.</p>
+          <tr><td style="background:${color};padding:26px 30px;color:#fff">
+            <h1 style="margin:0;font-size:26px;line-height:32px">${title}</h1>
+            <p style="margin:8px 0 0;font-size:15px;color:#e7fffb">${subtitle}</p>
           </td></tr>
-          <tr><td style="padding:28px 30px">
-            <h2 style="margin:0 0 16px;font-size:18px">Lead Information</h2>
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #e2e8f0">
-              ${row("Lead ID", escapeHtml(lead.leadId), true)}
-              ${row("Name", escapeHtml(lead.customerName), false)}
-              ${row("Email", escapeHtml(lead.customerEmail), true)}
-              ${row("Phone", escapeHtml(lead.customerPhone), false)}
-              ${row("Service", escapeHtml(lead.serviceName), true)}
-              ${row("Message", escapeHtml(lead.leadMessage).replaceAll("\n", "<br>"), false)}
-              ${row("Date", escapeHtml(new Date(lead.createdDate).toISOString()), true)}
-            </table>
-          </td></tr>
+          ${content}
           <tr><td style="padding:20px 30px;background:#eff6ff;border-top:1px solid #dbeafe;color:#355070;font-size:13px">
             This notification was generated automatically by Thumbtack Lead Hub.
           </td></tr>
@@ -53,6 +64,51 @@ function buildHtml(lead) {
       </td></tr>
     </table>
   </body></html>`;
+}
+
+function buildLeadHtml(lead) {
+  return page(
+    "New Thumbtack Lead",
+    "A new lead was received and saved in Thumbtack Lead Hub.",
+    "#0f766e",
+    `<tr><td style="padding:28px 30px">
+      <h2 style="margin:0 0 16px;font-size:18px">Lead Information</h2>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #e2e8f0">
+        ${row("Lead ID", escapeHtml(lead.leadId), true)}
+        ${row("Name", escapeHtml(lead.customerName), false)}
+        ${row("Email", escapeHtml(lead.customerEmail), true)}
+        ${row("Phone", escapeHtml(lead.customerPhone), false)}
+        ${row("Service", escapeHtml(lead.serviceName), true)}
+        ${row("Date", escapeHtml(new Date(lead.createdDate).toISOString()), false)}
+      </table>
+      ${messageBlock("Lead Message", escapeHtml(lead.leadMessage))}
+    </td></tr>`
+  );
+}
+
+function buildMessageHtml(lead) {
+  const color = lead.messageDirection === "Incoming" ? "#0f766e" : "#2563eb";
+  const sentAt = lead.messageSentAt || lead.createdDate;
+
+  return page(
+    `Thumbtack ${escapeHtml(lead.messageDirection || "Message")}`,
+    "A Thumbtack conversation message was received and saved.",
+    color,
+    `<tr><td style="padding:28px 30px">
+      <h2 style="margin:0 0 16px;font-size:18px">Message Information</h2>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #e2e8f0">
+        ${row("Direction", escapeHtml(lead.messageDirection || lead.messageFrom), true)}
+        ${row("From", escapeHtml(lead.messageFrom), false)}
+        ${row("Customer", escapeHtml(lead.customerName), true)}
+        ${row("Business", escapeHtml(lead.businessName), false)}
+        ${row("Conversation ID", escapeHtml(lead.leadId), true)}
+        ${row("Message ID", escapeHtml(lead.messageId), false)}
+        ${row("Sent At", escapeHtml(sentAt ? new Date(sentAt).toISOString() : null), true)}
+        ${row("Saved At", escapeHtml(new Date(lead.createdDate).toISOString()), false)}
+      </table>
+      ${messageBlock("Message Body", escapeHtml(lead.leadMessage))}
+    </td></tr>`
+  );
 }
 
 async function getAccessToken() {
@@ -83,6 +139,26 @@ async function getAccessToken() {
 async function sendLeadNotification(lead) {
   const recipientText = config.email.recipients.join(", ");
 
+  if (isOutgoingMessage(lead)) {
+    await emailLogRepository.create({
+      leadId: lead.id,
+      recipient: recipientText,
+      subject: "Thumbtack Outgoing Message",
+      status: "Skipped",
+      errorMessage: "Outgoing business message notification skipped",
+      createdDate: new Date()
+    });
+    logger.info("Outgoing Thumbtack message email skipped", {
+      leadId: lead.id,
+      messageId: lead.messageId,
+      customerName: lead.customerName
+    });
+    return { status: "Skipped", recipients: config.email.recipients };
+  }
+
+  const subject = isMessageEvent(lead) ? getMessageSubject(lead) : leadSubject;
+  const html = isMessageEvent(lead) ? buildMessageHtml(lead) : buildLeadHtml(lead);
+
   try {
     const accessToken = await getAccessToken();
     const response = await fetch(
@@ -96,7 +172,7 @@ async function sendLeadNotification(lead) {
         body: JSON.stringify({
           message: {
             subject,
-            body: { contentType: "HTML", content: buildHtml(lead) },
+            body: { contentType: "HTML", content: html },
             toRecipients: config.email.recipients.map((address) => ({
               emailAddress: { address }
             }))
